@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portfolio | Sketchbook</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;600&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --paper: #f8f6f1;
+            --paper-dark: #e8e4db;
+            --ink: #2c2c2c;
+            --ink-light: #6b6b6b;
+            --accent: #c4a77d;
+            --pencil: #4a4a4a;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            font-size: 16px;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #e0dbd3;
+            min-height: 100vh;
+            overflow-x: hidden;
+            cursor: crosshair;
+        }
+
+        /* Custom cursor dot */
+        .cursor-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--ink);
+            border-radius: 50%;
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            transition: transform 0.15s ease, opacity 0.15s ease;
+            mix-blend-mode: difference;
+        }
+
+        .cursor-dot.hover {
+            transform: scale(3);
+            opacity: 0.5;
+        }
+
+        /* Sketchbook container */
+        .sketchbook {
+            max-width: 1000px;
+            margin: 40px auto;
+            perspective: 2000px;
+        }
+
+        /* Book cover */
+        .book-cover {
+            background: linear-gradient(145deg, #3d3d3d 0%, #2a2a2a 100%);
+            padding: 30px;
+            border-radius: 4px 20px 20px 4px;
+            box-shadow:
+                0 20px 60px rgba(0,0,0,0.4),
+                inset 0 1px 0 rgba(255,255,255,0.1);
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .book-cover::before {
+            content: '';
+            position: absolute;
+            left: 15px;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: rgba(0,0,0,0.3);
+        }
+
+        .book-cover.opened {
+            transform: rotateY(-5deg);
+        }
+
+        /* Pages container */
+        .pages {
+            background: var(--paper);
+            min-height: 85vh;
+            border-radius: 2px 15px 15px 2px;
+            position: relative;
+            box-shadow:
+                inset 0 0 30px rgba(0,0,0,0.05),
+                -2px 0 0 var(--paper-dark),
+                -4px 0 0 #ddd8cf,
+                -6px 0 0 #d5d0c7;
+            overflow: hidden;
+        }
+
+        /* Paper texture overlay */
+        .pages::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23noise)'/%3E%3C/svg%3E");
+            opacity: 0.03;
+            pointer-events: none;
+        }
+
+        /* Page sections */
+        .page {
+            padding: 60px;
+            min-height: 85vh;
+            position: relative;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .page.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .page.hidden {
+            display: none;
+        }
+
+        /* Binding holes */
+        .binding {
+            position: absolute;
+            left: 30px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 60px;
+        }
+
+        .binding-hole {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--paper-dark);
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        /* Typography */
+        .handwritten {
+            font-family: 'Caveat', cursive;
+        }
+
+        h1 {
+            font-family: 'Caveat', cursive;
+            font-size: 4rem;
+            font-weight: 500;
+            color: var(--ink);
+            margin-bottom: 1rem;
+            position: relative;
+            display: inline-block;
+        }
+
+        h1::after {
+            content: '';
+            position: absolute;
+            bottom: 5px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: var(--pencil);
+            transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        h1.animate::after {
+            width: 100%;
+        }
+
+        h2 {
+            font-family: 'Caveat', cursive;
+            font-size: 2.5rem;
+            font-weight: 500;
+            color: var(--ink);
+            margin-bottom: 2rem;
+        }
+
+        p {
+            color: var(--ink-light);
+            line-height: 1.8;
+            font-weight: 300;
+            max-width: 500px;
+        }
+
+        /* Cover page */
+        .cover-content {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            height: 80vh;
+        }
+
+        .cover-content h1 {
+            font-size: 5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .cover-subtitle {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.875rem;
+            letter-spacing: 0.3em;
+            text-transform: uppercase;
+            color: var(--ink-light);
+            margin-bottom: 3rem;
+        }
+
+        .open-book-btn {
+            font-family: 'Caveat', cursive;
+            font-size: 1.5rem;
+            color: var(--ink-light);
+            background: none;
+            border: none;
+            cursor: pointer;
+            position: relative;
+            padding: 10px 30px;
+            transition: color 0.3s;
+        }
+
+        .open-book-btn::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border: 1px solid var(--ink-light);
+            border-radius: 30px;
+            opacity: 0;
+            transform: scale(0.8);
+            transition: all 0.3s;
+        }
+
+        .open-book-btn:hover {
+            color: var(--ink);
+        }
+
+        .open-book-btn:hover::before {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        /* Sketch decoration */
+        .sketch-line {
+            stroke: var(--pencil);
+            stroke-width: 1;
+            fill: none;
+            stroke-dasharray: 1000;
+            stroke-dashoffset: 1000;
+            transition: stroke-dashoffset 1.5s ease;
+        }
+
+        .sketch-line.animate {
+            stroke-dashoffset: 0;
+        }
+
+        .corner-sketch {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            opacity: 0.3;
+        }
+
+        .corner-sketch.top-right {
+            top: 40px;
+            right: 40px;
+        }
+
+        .corner-sketch.bottom-left {
+            bottom: 40px;
+            left: 60px;
+        }
+
+        /* Navigation tabs */
+        .nav-tabs {
+            position: absolute;
+            right: -20px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 10;
+        }
+
+        .nav-tab {
+            width: 60px;
+            height: 40px;
+            background: var(--paper);
+            border: none;
+            border-radius: 0 8px 8px 0;
+            cursor: pointer;
+            font-family: 'Caveat', cursive;
+            font-size: 0.875rem;
+            color: var(--ink-light);
+            box-shadow: 2px 2px 8px rgba(0,0,0,0.1);
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .nav-tab::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: var(--accent);
+            transform: scaleY(0);
+            transition: transform 0.3s;
+        }
+
+        .nav-tab:hover,
+        .nav-tab.active {
+            transform: translateX(5px);
+            color: var(--ink);
+        }
+
+        .nav-tab.active::before {
+            transform: scaleY(1);
+        }
+
+        /* Works grid */
+        .works-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 30px;
+            margin-top: 2rem;
+        }
+
+        .work-item {
+            aspect-ratio: 4/5;
+            background: var(--paper-dark);
+            border-radius: 4px;
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.4s;
+        }
+
+        .work-item::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border: 1px dashed var(--ink-light);
+            margin: 15px;
+            opacity: 0.3;
+            transition: all 0.3s;
+        }
+
+        .work-item:hover {
+            transform: translateY(-5px) rotate(-1deg);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.15);
+        }
+
+        .work-item:hover::before {
+            margin: 10px;
+            opacity: 0.5;
+        }
+
+        .work-placeholder {
+            position: absolute;
+            inset: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Caveat', cursive;
+            font-size: 1.25rem;
+            color: var(--ink-light);
+        }
+
+        .work-number {
+            position: absolute;
+            bottom: 15px;
+            right: 20px;
+            font-family: 'Caveat', cursive;
+            font-size: 2rem;
+            color: var(--ink-light);
+            opacity: 0.3;
+        }
+
+        /* About section */
+        .about-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 60px;
+            align-items: center;
+        }
+
+        .about-sketch {
+            aspect-ratio: 1;
+            background: var(--paper-dark);
+            border-radius: 50%;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .about-sketch::before {
+            content: '✎';
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 4rem;
+            opacity: 0.2;
+        }
+
+        /* Contact section */
+        .contact-content {
+            max-width: 500px;
+        }
+
+        .contact-links {
+            margin-top: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .contact-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 15px;
+            color: var(--ink-light);
+            text-decoration: none;
+            font-size: 1.125rem;
+            transition: all 0.3s;
+            position: relative;
+            padding: 10px 0;
+        }
+
+        .contact-link::before {
+            content: '→';
+            font-family: 'Caveat', cursive;
+            font-size: 1.5rem;
+            transition: transform 0.3s;
+        }
+
+        .contact-link:hover {
+            color: var(--ink);
+        }
+
+        .contact-link:hover::before {
+            transform: translateX(5px);
+        }
+
+        /* Page flip effect */
+        .page-flip {
+            position: absolute;
+            right: 0;
+            top: 0;
+            width: 60px;
+            height: 60px;
+            cursor: pointer;
+            z-index: 5;
+        }
+
+        .page-flip::before {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: 0;
+            width: 0;
+            height: 0;
+            border-style: solid;
+            border-width: 0 60px 60px 0;
+            border-color: transparent var(--paper-dark) transparent transparent;
+            transition: all 0.3s ease;
+            box-shadow: -2px 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .page-flip:hover::before {
+            border-width: 0 80px 80px 0;
+        }
+
+        /* Ripple effect for clicks */
+        .ripple {
+            position: fixed;
+            border-radius: 50%;
+            background: var(--ink);
+            opacity: 0.1;
+            transform: scale(0);
+            animation: ripple 0.6s ease-out;
+            pointer-events: none;
+        }
+
+        @keyframes ripple {
+            to {
+                transform: scale(4);
+                opacity: 0;
+            }
+        }
+
+        /* Pencil scribble animation */
+        @keyframes scribble {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-2px) rotate(-1deg); }
+            75% { transform: translateX(2px) rotate(1deg); }
+        }
+
+        .scribble-hover:hover {
+            animation: scribble 0.3s ease infinite;
+        }
+
+        /* Page transition */
+        .page-transition {
+            position: fixed;
+            inset: 0;
+            background: var(--paper);
+            z-index: 100;
+            clip-path: polygon(0 0, 0 0, 0 100%, 0 100%);
+            pointer-events: none;
+        }
+
+        .page-transition.active {
+            animation: pageFlip 0.8s ease forwards;
+        }
+
+        @keyframes pageFlip {
+            0% { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); }
+            50% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+            100% { clip-path: polygon(100% 0, 100% 0, 100% 100%, 100% 100%); }
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sketchbook {
+                margin: 20px;
+            }
+
+            .page {
+                padding: 40px 30px 40px 50px;
+            }
+
+            .cover-content h1 {
+                font-size: 3rem;
+            }
+
+            h1 {
+                font-size: 2.5rem;
+            }
+
+            .about-content {
+                grid-template-columns: 1fr;
+                gap: 30px;
+            }
+
+            .nav-tabs {
+                right: -15px;
+            }
+
+            .nav-tab {
+                width: 50px;
+                height: 35px;
+                font-size: 0.75rem;
+            }
+
+            .binding {
+                left: 15px;
+            }
+        }
+
+        /* Ink splash decoration */
+        .ink-splash {
+            position: absolute;
+            opacity: 0.05;
+            pointer-events: none;
+        }
+
+        /* Loading state */
+        .loading {
+            opacity: 0;
+            animation: fadeIn 0.8s ease 0.3s forwards;
+        }
+
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="cursor-dot" id="cursor"></div>
+    <div class="page-transition" id="pageTransition"></div>
+
+    <div class="sketchbook loading">
+        <div class="book-cover" id="bookCover">
+            <div class="pages">
+                <!-- Binding holes -->
+                <div class="binding">
+                    <div class="binding-hole"></div>
+                    <div class="binding-hole"></div>
+                    <div class="binding-hole"></div>
+                    <div class="binding-hole"></div>
+                    <div class="binding-hole"></div>
+                </div>
+
+                <!-- Navigation tabs -->
+                <nav class="nav-tabs" id="navTabs">
+                    <button class="nav-tab active" data-page="cover">Cover</button>
+                    <button class="nav-tab" data-page="works">Works</button>
+                    <button class="nav-tab" data-page="about">About</button>
+                    <button class="nav-tab" data-page="contact">Contact</button>
+                </nav>
+
+                <!-- Cover Page -->
+                <section class="page active" id="cover">
+                    <div class="cover-content">
+                        <svg class="corner-sketch top-right" viewBox="0 0 100 100">
+                            <path class="sketch-line" d="M10,50 Q30,20 50,50 T90,50" />
+                            <circle class="sketch-line" cx="50" cy="30" r="15" />
+                        </svg>
+
+                        <h1 class="animate">Sketchbook</h1>
+                        <p class="cover-subtitle">Art Portfolio</p>
+                        <button class="open-book-btn scribble-hover" onclick="navigateTo('works')">
+                            Open to explore →
+                        </button>
+
+                        <svg class="corner-sketch bottom-left" viewBox="0 0 100 100">
+                            <path class="sketch-line" d="M20,80 L40,60 L60,80 L80,60" />
+                            <path class="sketch-line" d="M30,40 Q50,20 70,40" />
+                        </svg>
+                    </div>
+                    <div class="page-flip" onclick="navigateTo('works')"></div>
+                </section>
+
+                <!-- Works Page -->
+                <section class="page hidden" id="works">
+                    <h2>Selected Works</h2>
+                    <p>A collection of thoughts, sketches, and explorations.</p>
+
+                    <div class="works-grid">
+                        <div class="work-item scribble-hover">
+                            <div class="work-placeholder">Sketch I</div>
+                            <span class="work-number">01</span>
+                        </div>
+                        <div class="work-item scribble-hover">
+                            <div class="work-placeholder">Sketch II</div>
+                            <span class="work-number">02</span>
+                        </div>
+                        <div class="work-item scribble-hover">
+                            <div class="work-placeholder">Sketch III</div>
+                            <span class="work-number">03</span>
+                        </div>
+                        <div class="work-item scribble-hover">
+                            <div class="work-placeholder">Sketch IV</div>
+                            <span class="work-number">04</span>
+                        </div>
+                        <div class="work-item scribble-hover">
+                            <div class="work-placeholder">Sketch V</div>
+                            <span class="work-number">05</span>
+                        </div>
+                        <div class="work-item scribble-hover">
+                            <div class="work-placeholder">Sketch VI</div>
+                            <span class="work-number">06</span>
+                        </div>
+                    </div>
+                    <div class="page-flip" onclick="navigateTo('about')"></div>
+                </section>
+
+                <!-- About Page -->
+                <section class="page hidden" id="about">
+                    <div class="about-content">
+                        <div>
+                            <h2>About</h2>
+                            <p>
+                                Welcome to my sketchbook—a quiet space where ideas take shape through lines and shadows.
+                            </p>
+                            <p style="margin-top: 1.5rem;">
+                                Every sketch begins as a whisper, a fleeting thought captured before it fades. This collection represents moments of curiosity, experiments with form, and the simple joy of putting pencil to paper.
+                            </p>
+                            <p style="margin-top: 1.5rem; font-family: 'Caveat', cursive; font-size: 1.5rem; color: var(--ink);">
+                                — The Artist
+                            </p>
+                        </div>
+                        <div class="about-sketch"></div>
+                    </div>
+                    <div class="page-flip" onclick="navigateTo('contact')"></div>
+                </section>
+
+                <!-- Contact Page -->
+                <section class="page hidden" id="contact">
+                    <div class="contact-content">
+                        <h2>Get in Touch</h2>
+                        <p>
+                            Interested in collaborating or just want to say hello? I'd love to hear from you.
+                        </p>
+
+                        <div class="contact-links">
+                            <a href="mailto:hello@example.com" class="contact-link">
+                                hello@example.com
+                            </a>
+                            <a href="#" class="contact-link">
+                                @instagram
+                            </a>
+                            <a href="#" class="contact-link">
+                                behance.net/portfolio
+                            </a>
+                        </div>
+
+                        <p style="margin-top: 3rem; font-family: 'Caveat', cursive; font-size: 1.25rem;">
+                            Thank you for visiting ♡
+                        </p>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Custom cursor
+        const cursor = document.getElementById('cursor');
+        let mouseX = 0, mouseY = 0;
+        let cursorX = 0, cursorY = 0;
+
+        document.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+        });
+
+        // Smooth cursor following
+        function animateCursor() {
+            const dx = mouseX - cursorX;
+            const dy = mouseY - cursorY;
+
+            cursorX += dx * 0.15;
+            cursorY += dy * 0.15;
+
+            cursor.style.left = cursorX - 4 + 'px';
+            cursor.style.top = cursorY - 4 + 'px';
+
+            requestAnimationFrame(animateCursor);
+        }
+        animateCursor();
+
+        // Cursor hover effect on interactive elements
+        const interactiveElements = document.querySelectorAll('button, a, .work-item, .nav-tab');
+        interactiveElements.forEach(el => {
+            el.addEventListener('mouseenter', () => cursor.classList.add('hover'));
+            el.addEventListener('mouseleave', () => cursor.classList.remove('hover'));
+        });
+
+        // Click ripple effect
+        document.addEventListener('click', (e) => {
+            const ripple = document.createElement('div');
+            ripple.className = 'ripple';
+            ripple.style.left = e.clientX - 25 + 'px';
+            ripple.style.top = e.clientY - 25 + 'px';
+            ripple.style.width = '50px';
+            ripple.style.height = '50px';
+            document.body.appendChild(ripple);
+
+            setTimeout(() => ripple.remove(), 600);
+        });
+
+        // Page navigation
+        const pages = document.querySelectorAll('.page');
+        const tabs = document.querySelectorAll('.nav-tab');
+        const transition = document.getElementById('pageTransition');
+        const bookCover = document.getElementById('bookCover');
+        let currentPage = 'cover';
+
+        function navigateTo(pageId) {
+            if (pageId === currentPage) return;
+
+            // Page flip animation
+            transition.classList.add('active');
+
+            setTimeout(() => {
+                // Hide all pages
+                pages.forEach(page => {
+                    page.classList.remove('active');
+                    page.classList.add('hidden');
+                });
+
+                // Show target page
+                const targetPage = document.getElementById(pageId);
+                targetPage.classList.remove('hidden');
+
+                // Trigger reflow
+                void targetPage.offsetWidth;
+
+                targetPage.classList.add('active');
+
+                // Update tabs
+                tabs.forEach(tab => {
+                    tab.classList.toggle('active', tab.dataset.page === pageId);
+                });
+
+                // Animate sketch lines on new page
+                const sketchLines = targetPage.querySelectorAll('.sketch-line');
+                sketchLines.forEach(line => {
+                    line.classList.remove('animate');
+                    void line.offsetWidth;
+                    line.classList.add('animate');
+                });
+
+                // Animate h1 underline
+                const h1 = targetPage.querySelector('h1');
+                if (h1) {
+                    h1.classList.remove('animate');
+                    void h1.offsetWidth;
+                    h1.classList.add('animate');
+                }
+
+                currentPage = pageId;
+
+                // Book open effect
+                if (pageId !== 'cover') {
+                    bookCover.classList.add('opened');
+                } else {
+                    bookCover.classList.remove('opened');
+                }
+            }, 400);
+
+            setTimeout(() => {
+                transition.classList.remove('active');
+            }, 800);
+        }
+
+        // Tab click handlers
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                navigateTo(tab.dataset.page);
+            });
+        });
+
+        // Initial animations
+        window.addEventListener('load', () => {
+            // Animate sketch lines
+            setTimeout(() => {
+                document.querySelectorAll('.sketch-line').forEach(line => {
+                    line.classList.add('animate');
+                });
+            }, 500);
+
+            // Animate h1
+            setTimeout(() => {
+                document.querySelector('h1').classList.add('animate');
+            }, 800);
+        });
+
+        // Keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            const pageOrder = ['cover', 'works', 'about', 'contact'];
+            const currentIndex = pageOrder.indexOf(currentPage);
+
+            if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                const nextIndex = Math.min(currentIndex + 1, pageOrder.length - 1);
+                navigateTo(pageOrder[nextIndex]);
+            } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                const prevIndex = Math.max(currentIndex - 1, 0);
+                navigateTo(pageOrder[prevIndex]);
+            }
+        });
+
+        // Work item hover sound effect simulation (visual feedback)
+        document.querySelectorAll('.work-item').forEach(item => {
+            item.addEventListener('mouseenter', () => {
+                item.style.transition = 'transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.4s';
+            });
+        });
+
+        // Parallax effect on mouse move
+        document.addEventListener('mousemove', (e) => {
+            const moveX = (e.clientX - window.innerWidth / 2) * 0.01;
+            const moveY = (e.clientY - window.innerHeight / 2) * 0.01;
+
+            document.querySelectorAll('.corner-sketch').forEach(sketch => {
+                sketch.style.transform = `translate(${moveX}px, ${moveY}px)`;
+            });
+        });
+    </script>
+</body>
+</html>
